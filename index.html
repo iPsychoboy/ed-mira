@@ -1,0 +1,31 @@
+<!doctype html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>توّي غسلت</title>
+<meta name="theme-color" content="#D6E2CF">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="توّي غسلت">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icons/icon-180.png">
+<link rel="stylesheet" href="fonts.css">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header>
+  <strong class="logo">توّي غسلت</strong>
+  <button id="theme" aria-label="تبديل الوضع الليلي"><span class="orb"></span></button>
+</header>
+<main id="app"></main>
+<nav id="nav" hidden>
+  <button data-tab="home">العدّاد</button>
+  <button data-tab="history">السجل</button>
+  <button data-tab="dash">الإحصائيات</button>
+  <button data-tab="more">المزيد</button>
+</nav>
+<div id="toast" role="status"></div>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
