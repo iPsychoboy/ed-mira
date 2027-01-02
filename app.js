@@ -75,13 +75,13 @@ function challenge() {
   const [last, before] = closed(), n = current()?.count || 0;
   const head = `<h2>تحدي اليوم ${dare}</h2>`;
   const reward = '<p>المكافأة: <b>تعالي انستا</b></p>';
-  if (!last) return head + '<p>أول يوم خذ راحتك، وبكرة يجيك التحدي.</p>' + reward;
-  const goal = goalOf(last.count), left = goal - n;
+  if (!last) return head + '<p>أول يوم خذي راحتك، وبكرة يجيك التحدي.</p>' + reward;
+  const goal = window.MYGOAL || goalOf(last.count), left = goal - n;
   const won = before && last.count <= goalOf(before.count);
-  return head + `<p>خلّها ${goal} غسلة أو أقل (آخر يوم كان ${last.count})</p>
+  return head + `<p>خليها ${goal} غسلة أو أقل (آخر يوم كان ${last.count})</p>
     <div class="bar"><i style="width:${Math.min(100, n / goal * 100)}%"></i></div>
-    <p class="left">${left > 0 ? `باقي لك ${left} على حد التحدي` : left === 0 ? 'وصلت الحد، شد حيلك' : 'عديت الحد، عادي، بكرة نعوضها'}</p>${reward}
-    ${won ? '<p class="left">كفو! جبت تحدي آخر يوم: تعالي انستا</p>' : ''}`;
+    <p class="left">${left > 0 ? `باقي لك ${left} على حد التحدي` : left === 0 ? 'وصلت الحد، شدي حيلك' : 'عديت الحد، عادي، بكرة نعوضها'}</p>${reward}
+    ${won ? '<p class="left">كفو عليك! جبتي تحدي آخر يوم: تعالي انستا</p>' : ''}`;
 }
 function table() {
   const l = closed();
@@ -119,7 +119,7 @@ const views = {
       <p class="muted">${c ? `يبدأ عدّ جديد ${date(Date.parse(c.started_at) + DAY)} الساعة ${time(Date.parse(c.started_at) + DAY)}` : 'العدّ يبدأ من أول ضغطة ولمدة 24 ساعة'}</p></div>
       <button class="main" id="press">توّي غسلت يدي</button>
       <div class="card" style="margin-top:22px">${challenge()}
-      <p class="muted">الغسل بعد الحمّام وقبل الأكل وعند اتساخ اليدين ضروري، لا تتركه عشان التحدي.</p></div>`;
+      <p class="muted">الغسل بعد الحمّام وقبل الأكل وعند اتساخ اليدين ضروري، لا تتركينه عشان التحدي.</p></div>`;
   },
   history() {
     const l = closed();
@@ -136,13 +136,13 @@ const views = {
       ${box(week, 'آخر 7 أيام')}${box(diff === null ? '—' : `${Math.abs(diff)}%`, diff === null ? 'المقارنة بعد أسبوع' : diff > 0 ? 'زيادة عن الأسبوع الماضي' : diff < 0 ? 'نقص عن الأسبوع الماضي' : 'مثل الأسبوع الماضي')}
       ${box(avg ?? '—', 'توقّع اليوم القادم')}${box(Math.floor((now() - Date.parse(S.created_at)) / DAY) + 1, 'أيامك معنا')}
       ${box(dur(S.seconds), 'وقتك في الموقع')}${box(cycles().reduce((a, c) => a + c.count, 0), 'مجموع الغسلات')}</div>
-      <p class="muted" style="margin:14px 0">بديت معنا يوم ${date(S.created_at)}</p>${table()}
+      <p class="muted" style="margin:14px 0">بديتي معنا يوم ${date(S.created_at)}</p>${table()}
       ${l.length ? `<div class="card"><h2>آخر الأيام</h2><div class="bars">${l.slice().reverse().map(c => `<div>${c.count}<i style="height:${c.count / max * 90}px"></i>${new Date(c.started_at).getDate()}</div>`).join('')}</div></div>` : ''}`;
   },
   more() {
     return `<h1>المزيد</h1>
-      <div class="card"><h2>رمز الاسترجاع</h2><p class="muted">احفظه. تحتاجه لو غيّرت جوالك أو أضفت الموقع للشاشة الرئيسية.</p><input readonly value="${esc(token)}" dir="ltr"><button id="copy">انسخ الرمز</button></div>
-      <div class="card"><h2>نسخة احتياطية</h2><button id="export">نزّل سجلي</button></div>
+      <div class="card"><h2>رمز الاسترجاع</h2><p class="muted">احفظيه. تحتاجينه لو غيّرتي جوالك أو أضفتي الموقع للشاشة الرئيسية.</p><input readonly value="${esc(token)}" dir="ltr"><button id="copy">انسخي الرمز</button></div>
+      <div class="card"><h2>نسخة احتياطية</h2><button id="export">نزّلي سجلي</button></div>
       <div class="card"><h2>الحساب</h2><button id="logout">تسجيل خروج</button> <button id="wipe">حذف كل بياناتي</button></div>
       <div class="card"><button id="admin">دخول الأدمن</button></div>`;
   }
@@ -152,12 +152,13 @@ function render(anim) {
   if (!token) return login();
   if (!S) { app.innerHTML = '<p>لحظة بس…</p>'; return }
   app.innerHTML = `<section class="${anim ? 'view' : ''}">${views[tab]()}</section>`;
+  dispatchEvent(new CustomEvent('rendered', { detail: tab }));
   document.querySelectorAll('#nav button').forEach(b => b.setAttribute('aria-current', b.dataset.tab === tab ? 'page' : 'false'));
 }
 function login() {
-  app.innerHTML = `<section class="view card"><h1>يا هلا والله</h1><form id="reg"><input id="name" placeholder="وش اسمك؟" aria-label="اسمك" maxlength="40" required autocomplete="given-name"><button class="main">يلا نبدأ</button></form>
+  app.innerHTML = `<section class="view card"><h1>يا هلا والله</h1><form id="reg"><input id="name" placeholder="ارحبي يالدنيا" aria-label="اسمك" maxlength="40" required autocomplete="given-name"><button class="main">يلا نبدأ</button></form>
     <p class="muted" style="margin:14px 0">${LIVE ? 'للعلم: صاحب الموقع يقدر يشوف اسمك وعدد غسلاتك ووقت دخولك وتفاعلاتك.' : 'وضع تجريبي: البيانات محفوظة على هذا الجهاز فقط.'}</p>
-    <form id="back"><input id="code" placeholder="عندك رمز استرجاع؟" aria-label="رمز الاسترجاع" dir="auto" required><button>استرجع حسابي</button></form>
+    <form id="back"><input id="code" placeholder="عندك رمز استرجاع؟" aria-label="رمز الاسترجاع" dir="auto" required><button>رجّعي حسابي</button></form>
     <p style="margin-top:14px"><button id="admin">دخول الأدمن</button></p></section>`;
 }
 
@@ -172,7 +173,7 @@ async function sync() {
     for (const m of S.messages || []) { alert('رسالة لك: ' + m.body); await rpc('read_message', { p_token: token, p_msg: m.id }).catch(() => {}) }
     S.messages = [];
   } catch (e) { if (e.message === 'bad_token') signOut() }
-  finally { busy = false }
+  finally { busy = false; dispatchEvent(new Event('synced')) }
 }
 const refresh = () => sync().then(() => { if ($('#leave')) return; const a = document.activeElement; if (!a || a.tagName !== 'INPUT') render() });
 async function enter(t) {
@@ -204,8 +205,8 @@ document.addEventListener('submit', async e => {
   try {
     if (f.id === 'reg') { const n = $('#name').value.trim(); if (n) await enter((await rpc('register', { p_name: n })).token) }
     else if (f.id === 'back') await enter($('#code').value.trim());
-    else { await rpc('admin_send', { p_pass: pass, p_user: f.dataset.id, p_body: f.querySelector('input').value }); f.reset(); toast('انرسلت') }
-  } catch (err) { toast(err.message === 'bad_token' ? 'الرمز غير صحيح' : 'ما تم، تأكد من الاتصال') }
+    else if (f.classList.contains('send')) { await rpc('admin_send', { p_pass: pass, p_user: f.dataset.id, p_body: f.querySelector('input').value }); f.reset(); toast('انرسلت') }
+  } catch (err) { toast(err.message === 'bad_token' ? 'الرمز غير صحيح' : 'ما تم، تأكدي من الاتصال') }
 });
 document.addEventListener('click', async e => {
   const b = e.target.closest('button'); if (!b) return;
@@ -216,12 +217,12 @@ document.addEventListener('click', async e => {
     render(); setNum(current()?.count || 0, true); navigator.vibrate?.(30);
     sync().then(() => setNum(current()?.count || 0));
   }
-  else if (b.dataset.del && confirm('متأكد تبي تحذف هاليوم؟ ما يرجع')) { try { save(await rpc('delete_cycle', { p_token: token, p_cycle: b.dataset.del })); render() } catch { toast('يحتاج اتصال') } }
+  else if (b.dataset.del && confirm('متأكدة تبين تحذفين هاليوم؟ ما يرجع')) { try { save(await rpc('delete_cycle', { p_token: token, p_cycle: b.dataset.del })); render() } catch { toast('يحتاج اتصال') } }
   else if (b.id === 'copy') navigator.clipboard?.writeText(token).then(() => toast('نسخنا الرمز'));
   else if (b.id === 'export') { const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob(['\ufeffالتاريخ,العدد\n' + cycles().map(c => `${c.started_at},${c.count}`).join('\n')], { type: 'text/csv' })); a.download = 'ghaseel.csv'; a.click() }
-  else if (b.id === 'logout') { if (queue().length) return toast('فيه ضغطات ما انرسلت، اتصل بالنت أول'); if (confirm('تأكد أنك حافظ رمز الاسترجاع. تطلع؟')) { log('logout'); ping(true); signOut() } }
-  else if (b.id === 'wipe' && confirm('حذف نهائي لا رجعة فيه. متأكد؟')) { try { await rpc('delete_me', { p_token: token }); signOut() } catch { toast('يحتاج اتصال') } }
-  else if (b.id === 'admin') admin();
+  else if (b.id === 'logout') { if (queue().length) return toast('فيه ضغطات ما انرسلت، اتصلي بالنت أول'); if (confirm('تأكدي إنك حافظة رمز الاسترجاع. تطلعين؟')) { log('logout'); ping(true); signOut() } }
+  else if (b.id === 'wipe' && confirm('حذف نهائي لا رجعة فيه. متأكدة؟')) { try { await rpc('delete_me', { p_token: token }); signOut() } catch { toast('يحتاج اتصال') } }
+  else if (b.id === 'admin') (window.APP.admin || admin)();
   else if (b.id === 'leave') { pass = ''; tab = 'home'; render() }
 });
 
@@ -242,5 +243,7 @@ document.addEventListener('visibilitychange', () => { if (document.hidden) ping(
 addEventListener('online', refresh);
 setInterval(() => { if (!document.hidden && token) { ping(); if (tab === 'home' && !$('.send') && !$('#leave')) refresh() } }, 30000);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});
+window.APP = { rpc, store, toast, esc, render, cycles, current, closed, date, time, sync, enter, save, queue, setNum, goalOf, uuid, LIVE,
+  get token() { return token }, get S() { return S }, get busy() { return busy }, now };
 store.set('lastPing', Date.now()); render(); if (token) { ping(); log('open'); refresh() }
 })();
