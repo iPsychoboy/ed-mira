@@ -15,8 +15,8 @@ async function load() {
   if (!A.token) return;
   try {
     const x = await call('extras');
-    if (x) { X = x; window.MYGOAL = x.goal; store.set(owner(), x); redraw() }
-  } catch {} // قبل تشغيل update.sql يشتغل الموقع عادي
+    if (x) { X = { ...x, goal: x.goal ?? X.goal, notes: { ...X.notes, ...x.notes } }; window.MYGOAL = X.goal; store.set(owner(), X); redraw() }
+  } catch {} // بدون التحديث تبقى الإضافات محفوظة على الجهاز
 }
 function redraw() { const a = document.activeElement; if (!$('#leave') && a?.tagName !== 'INPUT') A.render() }
 
@@ -95,21 +95,45 @@ function setMood(m, say, ms = 3500) {
   c.dataset.m = m; c.classList.remove('jump'); void c.offsetWidth; c.classList.add('jump'); $('.say').textContent = say;
   setTimeout(() => { const f = feeling(), n = $('.cat'); if (n) { n.dataset.m = f.m; $('.say').textContent = f.say } }, ms + 100);
 }
-function purr() {
+/* أصوات القطوة */
+function sound(kind) {
   if (store.get('mute')) return;
   try {
     audio ||= new (window.AudioContext || window.webkitAudioContext)(); audio.resume();
-    const t = audio.currentTime, o = audio.createOscillator(), low = audio.createBiquadFilter(), g = audio.createGain(), lfo = audio.createOscillator(), depth = audio.createGain(), out = audio.createGain();
-    o.type = 'sawtooth'; o.frequency.value = 110; low.type = 'lowpass'; low.frequency.value = 520;
-    g.gain.value = .5; lfo.frequency.value = 24; depth.gain.value = .5; lfo.connect(depth).connect(g.gain);
-    out.gain.setValueAtTime(.001, t); out.gain.linearRampToValueAtTime(.3, t + .2); out.gain.setValueAtTime(.3, t + 1.5); out.gain.linearRampToValueAtTime(.001, t + 2.1);
-    o.connect(low).connect(g).connect(out).connect(audio.destination);
-    o.start(t); lfo.start(t); o.stop(t + 2.2); lfo.stop(t + 2.2);
+    const t0 = audio.currentTime;
+    // نغمة: [وقت، تردد] مع فلتر يعطيها صوت "مياو"
+    const voice = (start, dur, pitch, mouth, vol, trill) => {
+      const t = t0 + start, o = audio.createOscillator(), f = audio.createBiquadFilter(), g = audio.createGain();
+      o.type = 'sawtooth'; f.type = 'bandpass'; f.Q.value = 3;
+      pitch.forEach(([k, v], i) => o.frequency[i ? 'linearRampToValueAtTime' : 'setValueAtTime'](v, t + k * dur));
+      mouth.forEach(([k, v], i) => f.frequency[i ? 'linearRampToValueAtTime' : 'setValueAtTime'](v, t + k * dur));
+      g.gain.setValueAtTime(.001, t); g.gain.linearRampToValueAtTime(vol, t + dur * .2); g.gain.setValueAtTime(vol, t + dur * .65); g.gain.linearRampToValueAtTime(.001, t + dur);
+      if (trill) { const l = audio.createOscillator(), d = audio.createGain(); l.frequency.value = trill; d.gain.value = 45; l.connect(d).connect(o.frequency); l.start(t); l.stop(t + dur) }
+      o.connect(f).connect(g).connect(audio.destination); o.start(t); o.stop(t + dur);
+    };
+    const lick = start => {
+      const len = Math.floor(audio.sampleRate * .11), buf = audio.createBuffer(1, len, audio.sampleRate), d = buf.getChannelData(0);
+      for (let i = 0; i < len; i++) d[i] = (Math.random() * 2 - 1) * Math.sin(Math.PI * i / len) ** 2;
+      const n = audio.createBufferSource(), f = audio.createBiquadFilter(), g = audio.createGain(); n.buffer = buf; f.type = 'bandpass'; f.Q.value = 2.5; g.gain.value = .5;
+      f.frequency.setValueAtTime(900, t0 + start); f.frequency.exponentialRampToValueAtTime(2600, t0 + start + .1); n.connect(f).connect(g).connect(audio.destination); n.start(t0 + start);
+    };
+    if (kind === 'meow') voice(0, .7, [[0, 520], [.35, 820], [1, 470]], [[0, 900], [.4, 1900], [1, 800]], .35);
+    if (kind === 'chirp') voice(0, .35, [[0, 480], [1, 900]], [[0, 900], [1, 1700]], .3, 28);
+    if (kind === 'mew') { voice(0, .45, [[0, 900], [1, 520]], [[0, 1800], [1, 900]], .3, 9); voice(.5, .6, [[0, 850], [1, 430]], [[0, 1700], [1, 700]], .25, 9) }
+    if (kind === 'lick') [0, .22, .44, .66].forEach(lick);
+    if (kind === 'purr') for (let i = 0; i < 40; i++) voice(i * .048, .044, [[0, 95], [1, 85]], [[0, 300], [1, 240]], .5);
   } catch {}
+}
+const PETS = [['meow', 'laugh', 'مياااو'], ['purr', 'purr', 'خرررر… خرررر'], ['lick', 'purr', 'لحسة لك يا حلوة'], ['chirp', 'laugh', 'مررر مياو']];
+let taps = 0, lastTap = 0;
+function pet() {
+  const now = Date.now(), fast = now - lastTap < 500; lastTap = now;
+  if (fast) { sound('mew'); return setMood('cry', 'آآه! شوي شوي علي، كأنك ضربتيني', 4000) }
+  const [s, m, say] = PETS[taps++ % PETS.length]; sound(s); setMood(m, say, 2300);
 }
 const dayTimes = start => {
   const a = Date.parse(start), inDay = t => t >= a && t < a + DAY;
-  return [...X.presses.map(p => Date.parse(p.at)), ...A.queue().map(q => Date.parse(q.at))].filter(inDay).sort((x, y) => y - x);
+  return [...new Set([...X.presses.map(p => Date.parse(p.at)), ...A.queue().map(q => Date.parse(q.at)), ...store.get('times_' + A.token, [])])].filter(inDay).sort((x, y) => y - x);
 };
 const chips = start => dayTimes(start).map(t => `<span class="time">${A.time(t)}</span>`).join('');
 const ago = () => {
@@ -118,7 +142,7 @@ const ago = () => {
   const m = Math.max(0, Math.floor((A.now() - t) / 60000));
   return `آخر غسلة ${m < 1 ? 'قبل شوي' : m < 60 ? `قبل ${m} دقيقة` : m < 1440 ? `قبل ${Math.floor(m / 60)} ساعة و${m % 60} دقيقة` : `يوم ${A.date(t)}`}`;
 };
-const status = () => A.queue().length ? 'ينتظر الاتصال…' : A.LIVE ? 'محفوظ ✓' : 'محفوظ على جهازك';
+const status = () => A.queue().length ? (navigator.onLine && A.queue().every(q => q.hold > Date.now() - 3000) ? 'جاري الحفظ…' : 'ينتظر الاتصال…') : A.LIVE ? 'محفوظ ✓' : 'محفوظ على جهازك';
 const HELLO = ['توّه نوّر التطبيق', 'أحلى من يجي', 'وش ذا النور القوي', 'يا جعلني مويه', 'ارحبي يالدنيا', 'يا هلا باللي نوّرت', 'اشتقنا لك يا قمر', 'أنتي أبوي أنتي'];
 const greet = () => HELLO[Math.floor((Date.now() - new Date().getTimezoneOffset() * 60000) / 108e5) % HELLO.length];
 let draft = null;
@@ -172,9 +196,10 @@ document.addEventListener('click', e => {
   const q = A.queue(), p = q[q.length - 1]; if (!p) return;
   const prev = store.get('last_' + A.token, 0), at = Date.parse(p.at);
   lastId = p.id; store.set('last_' + A.token, at); bubble();
+  store.set('times_' + A.token, [...store.get('times_' + A.token, []), at].slice(-2000));
   const n = A.current()?.count || 0, g = goalNow(), pick = l => l[n % l.length];
-  if (g && n > g) setMood(n > g * 1.4 ? 'cry' : 'sad', 'ما عليه يا قلبي، أنا معك. خذي نفس', 5000);
-  else if (prev && at - prev < 120000) setMood('angry', 'هاه! توّك غاسلة، عطي يدينك راحة يا حبيبتي', 5000);
+  if (prev && at - prev < 120000) { setMood('cry', 'بسم الله عليك يا قلبي، توّك غاسلة', 5000); sound('mew') }
+  else if (g && n > g) setMood(n > g * 1.4 ? 'cry' : 'sad', 'ما عليه يا قلبي، أنا معك. خذي نفس', 5000);
   else setMood('laugh', pick(['مين حبيبتي اللي غسلت يدها؟', 'كفو عليك حبيبتي', 'أنتي ابوووي أنتي', 'يا كل الدنيا أنتي']), 5000);
   $('#after')?.remove(); clearTimeout(hide); clearTimeout(hideUndo);
   after = (el(`<div id="after" class="card"><button data-x="undo">تراجع</button> <span>ليش غسلتي؟ (اختياري)</span><div class="chips">${REASONS.map(r => `<button data-reason="${r}">${r}</button>`).join('')}</div></div>`)); $('#press').after(after);
@@ -191,6 +216,8 @@ async function sendReasons() {
 }
 async function undo(id) {
   await idle();
+  const gone = A.queue().find(q => q.id === id);
+  if (gone) store.set('times_' + A.token, store.get('times_' + A.token, []).filter(t => t !== Date.parse(gone.at)));
   store.set('reasons', store.get('reasons', []).filter(x => x.id !== id));
   if (A.queue().some(q => q.id === id)) store.set('queue', A.queue().filter(q => q.id !== id));
   else { try { const s = await call('undo_press', { p_id: id }); if (s) A.save(s) } catch { return toast('ما قدرت أتراجع، تأكدي من النت') } }
@@ -260,7 +287,7 @@ document.addEventListener('click', e => {
   if (d.month) { month += +d.month; A.render() }
   if (d.day) { const c = A.closed().find(c => c.id === d.day); $('#dayinfo').textContent = `${A.date(c.started_at)}: ${c.count} غسلة${X.notes[c.id] ? ' · ' + X.notes[c.id] : ''}` }
   switch (d.x) {
-    case 'pet': purr(); setMood('purr', 'خرررر… خرررر', 2300); break;
+    case 'pet': pet(); break;
     case 'undo': $('#after')?.remove(); after = null; undo(lastId); break;
     case 'breath': overlay('<h1>تعالي انستا بسرعه!</h1><div class="breath"></div><p>وقبلها خذي نفس معي: شهيق وهي تكبر، وزفير وهي تصغر.</p><button data-x="close">جاية</button>'); timer = setTimeout(() => overlay('<h2>شطوووره!</h2><p>كفو عليك، أعطيتي نفسك دقيقة كاملة.</p><button data-x="close">رجوع</button>'), 60000); break;
     case 'close': close(); break;
@@ -274,10 +301,10 @@ document.addEventListener('click', e => {
 document.addEventListener('submit', async e => {
   const f = e.target;
   try {
-    if (f.classList.contains('note')) { await call('set_note', { p_cycle: f.dataset.id, p_note: f.v.value.trim() }); X.notes[f.dataset.id] = f.v.value.trim(); draft = null; store.set(owner(), X); toast('انحفظت يا شطورة'); setMood('laugh', 'شطوووره!') }
-    else if (f.classList.contains('goal')) { const g = f.v.value ? Math.max(8, Math.min(200, Math.round(+f.v.value))) : null; await call('set_goal', { p_goal: g }); X.goal = window.MYGOAL = g; store.set(owner(), X); f.v.value = g || ''; toast('انحفظ الهدف') }
+    if (f.classList.contains('note')) { await call('set_note', { p_cycle: f.dataset.id, p_note: f.v.value.trim() }).catch(() => {}); X.notes[f.dataset.id] = f.v.value.trim(); draft = null; store.set(owner(), X); toast('انحفظت يا شطورة'); setMood('laugh', 'شطوووره!') }
+    else if (f.classList.contains('goal')) { const g = f.v.value ? Math.max(8, Math.min(200, Math.round(+f.v.value))) : null; await call('set_goal', { p_goal: g }).catch(() => {}); X.goal = window.MYGOAL = g; store.set(owner(), X); f.v.value = g || ''; toast('انحفظ الهدف') }
     else if (f.id === 'alogin') { pass = f.v.value; close(); await admin() }
-    else if (f.classList.contains('send2')) { const r = await A.rpc('admin_call', { p_pass: pass, p_user: f.dataset.id, p_body: f.v.value }); if (r.error) throw 0; f.reset(); toast('انرسلت') }
+    else if (f.classList.contains('send2')) { const m = { p_pass: pass, p_user: f.dataset.id, p_body: f.v.value }; const r = await A.rpc('admin_call', m).catch(async () => { await A.rpc('admin_send', m); return {} }); if (r?.error) throw 0; f.reset(); toast('انرسلت') }
   } catch { toast('ما انحفظ، تأكدي من النت') }
 });
 
@@ -286,7 +313,8 @@ let pass = '';
 async function admin() {
   if (!pass) return overlay('<h2>دخول الأدمن</h2><form id="alogin"><input name="v" type="password" placeholder="كلمة السر" aria-label="كلمة السر" required autocomplete="current-password"><button>دخول</button></form><button data-x="close">إلغاء</button>');
   let r;
-  try { r = await A.rpc('admin_call', { p_pass: pass }) } catch { pass = ''; return toast('ما قدرت أدخل، تأكد إنك شغّلت update.sql') }
+  try { r = await A.rpc('admin_call', { p_pass: pass }) }
+  catch { try { r = { users: await A.rpc('admin_overview', { p_pass: pass }) } } catch (e) { pass = ''; return toast(e.message === 'bad_admin' ? 'كلمة السر غلط' : 'ما قدرت أدخل، تأكد من النت') } }
   if (r.error) { pass = ''; return toast(r.error === 'locked' ? 'محاولات كثيرة، جرّب بعد ربع ساعة' : 'كلمة السر غلط') }
   const msgs = ['كفوو، حي عينك! قلّلتي غسل يدينك', 'اشتقت لك، طمنيني عليك', 'لك مكافأة على التزامك'];
   const when = t => `${A.date(t)}، ${A.time(t)}`;

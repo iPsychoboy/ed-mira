@@ -168,7 +168,7 @@ async function sync() {
   if (!token || busy) return; busy = true;
   try {
     let q;
-    while ((q = queue()).length) { save(await rpc('press', { p_token: token, p_id: q[0].id, p_at: q[0].at })); store.set('queue', queue().slice(1)) }
+    while ((q = queue()).length && !(q[0].hold > Date.now())) { save(await rpc('press', { p_token: token, p_id: q[0].id, p_at: q[0].at })); store.set('queue', queue().slice(1)) }
     save(await rpc('state', { p_token: token }));
     for (const m of S.messages || []) { alert('رسالة لك: ' + m.body); await rpc('read_message', { p_token: token, p_msg: m.id }).catch(() => {}) }
     S.messages = [];
@@ -213,8 +213,8 @@ document.addEventListener('click', async e => {
   if (b.id === 'theme') return theme(b);
   if (b.dataset.tab) { tab = b.dataset.tab; render(true); log('tab_' + tab); scrollTo(0, 0) }
   else if (b.id === 'press') {
-    store.set('queue', [...queue(), { id: uuid(), at: new Date(now()).toISOString() }]);
-    render(); setNum(current()?.count || 0, true); navigator.vibrate?.(30);
+    store.set('queue', [...queue(), { id: uuid(), at: new Date(now()).toISOString(), hold: Date.now() + 5200 }]);
+    render(); setNum(current()?.count || 0, true); setTimeout(sync, 5400); navigator.vibrate?.(30);
     sync().then(() => setNum(current()?.count || 0));
   }
   else if (b.dataset.del && confirm('متأكدة تبين تحذفين هاليوم؟ ما يرجع')) { try { save(await rpc('delete_cycle', { p_token: token, p_cycle: b.dataset.del })); render() } catch { toast('يحتاج اتصال') } }
@@ -239,7 +239,7 @@ function theme(b) {
 }
 apply(store.get('theme') || (matchMedia('(prefers-color-scheme:dark)').matches ? 'dark' : 'light'));
 
-document.addEventListener('visibilitychange', () => { if (document.hidden) ping(true); else { visit = uuid(); store.set('lastPing', Date.now()); ping(); refresh() } });
+document.addEventListener('visibilitychange', () => { if (document.hidden) { store.set('queue', queue().map(q => ({ ...q, hold: 0 }))); sync(); ping(true) } else { visit = uuid(); store.set('lastPing', Date.now()); ping(); refresh() } });
 addEventListener('online', refresh);
 setInterval(() => { if (!document.hidden && token) { ping(); if (tab === 'home' && !$('.send') && !$('#leave')) refresh() } }, 30000);
 if ('serviceWorker' in navigator && location.protocol === 'https:') navigator.serviceWorker.register('sw.js').catch(() => {});

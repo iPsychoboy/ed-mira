@@ -62,3 +62,7 @@ main .cat.has3d,main .cat.has3d:active{width:230px;height:190px;touch-action:pan
 .cat.has3d svg{display:none}.cat.has3d.jump{animation:none}
 .cat3d{display:block;width:230px!important;height:190px!important}
 .stage{padding:0}.num{font-size:clamp(90px,27vw,120px)}.pet+h2{font-size:16px}
+/* خلفية القطة والوردة */
+body::before{content:"";position:fixed;left:0;right:0;top:0;bottom:0;z-index:-1;pointer-events:none;
+  background:url(bg.png) no-repeat center 62% / min(88vw,400px);opacity:.28}
+[data-theme=dark] body::before{opacity:.16}
